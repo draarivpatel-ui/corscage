@@ -40,15 +40,146 @@ test('deterministic full-origin fuzz corpus never throws', () => {
   }
 });
 
-test('deterministic matcher fuzz corpus never throws and remains boolean', () => {
+const labelAlphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+function choose(random, values) {
+  return values[Math.floor(random() * values.length)];
+}
+
+function randomLabel(random) {
+  const length = 1 + Math.floor(random() * 10);
+  if (length === 1) return choose(random, labelAlphabet.split(''));
+  let label = choose(random, labelAlphabet.split(''));
+  for (let index = 1; index < length - 1; index += 1) {
+    label += choose(random, (labelAlphabet + '-').split(''));
+  }
+  return label + choose(random, labelAlphabet.split(''));
+}
+
+function originText(scheme, host, port) {
+  return scheme + '://' + host + (port === null ? '' : ':' + String(port));
+}
+
+function parseOracleOrigin(input) {
+  if (typeof input !== 'string') return null;
+  const match = /^(https?):\/\/([a-z0-9.-]+)(?::([0-9]+))?$/.exec(input);
+  if (match === null) return null;
+  const scheme = match[1];
+  const host = match[2];
+  const portText = match[3];
+  if (host.length === 0 || host.length > 253 || host.startsWith('.') || host.endsWith('.') || host.includes('..')) return null;
+  const labels = host.split('.');
+  for (const label of labels) {
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) return null;
+  }
+  if (portText !== undefined && (portText.length > 5 || (portText.length > 1 && portText.startsWith('0')))) return null;
+  const explicitPort = portText === undefined ? null : Number(portText);
+  if (explicitPort !== null && (!Number.isInteger(explicitPort) || explicitPort < 1 || explicitPort > 65535)) return null;
+  return {
+    scheme,
+    host,
+    port: explicitPort === null ? (scheme === 'https' ? 443 : 80) : explicitPort
+  };
+}
+
+function oracleMatchOrigin(candidate, pattern, options) {
+  const multiLevel = Boolean(options && options.multiLevelSubdomain === true);
+  const parsed = parseOracleOrigin(candidate);
+  if (parsed === null || typeof pattern !== 'string' || pattern.length === 0) return false;
+  if (!pattern.includes('*')) {
+    const exact = parseOracleOrigin(pattern);
+    if (exact === null) return false;
+    if (parsed.scheme === 'http' && parsed.host !== 'localhost' && !parsed.host.endsWith('.localhost')) return false;
+    return parsed.scheme === exact.scheme && parsed.host === exact.host && parsed.port === exact.port;
+  }
+  const split = /^(https?):\/\/(.*)$/.exec(pattern);
+  if (split === null) return false;
+  if ((pattern.match(/\*/g) || []).length !== 1) return false;
+  if (!split[2].startsWith('*.')) return false;
+  if (split[2].indexOf('*', 2) !== -1) return false;
+  const base = parseOracleOrigin(split[1] + '://' + split[2].slice(2));
+  if (base === null || base.host.split('.').length < 2) return false;
+  if (parsed.scheme !== base.scheme || parsed.port !== base.port) return false;
+  if (parsed.scheme === 'http') return false;
+  const suffix = '.' + base.host;
+  if (!parsed.host.endsWith(suffix)) return false;
+  const prefix = parsed.host.slice(0, parsed.host.length - suffix.length);
+  if (prefix.length === 0) return false;
+  const prefixLabels = prefix.split('.');
+  if (!multiLevel && prefixLabels.length !== 1) return false;
+  return prefixLabels.every((label) => label.length > 0);
+}
+
+const matcherControls = [
+  ['https://app.example.com', 'https://*.example.com', undefined, true],
+  ['https://evil-example.com', 'https://*.example.com', undefined, false],
+  ['https://example.com.evil', 'https://*.example.com', undefined, false],
+  ['https://app.example.com', 'https://foo.*.example.com', undefined, false],
+  ['https://app.example.com', 'https://*example.com', undefined, false],
+  ['https://app.example.com.', 'https://*.example.com', undefined, false],
+  ['https://app.example.com', 'https://*.example.com.', undefined, false],
+  ['http://app.example.com', 'https://*.example.com', undefined, false],
+  ['https://app.example.com:8443', 'https://*.example.com', undefined, false],
+  ['https://app.example.com', 'https://*.example.com:8443', undefined, false],
+  ['https://deep.app.example.com', 'https://*.example.com', undefined, false],
+  ['https://deep.app.example.com', 'https://*.example.com', { multiLevelSubdomain: true }, true],
+  ['https://app.example.com:8443', 'https://*.example.com:8443', undefined, true],
+  ['https://example.com:443', 'https://example.com', undefined, true],
+  ['https://example.com', 'https://example.com:443', undefined, true],
+  ['https://example.com', 'http://example.com', undefined, false],
+  ['https://example.com:444', 'https://example.com', undefined, false]
+];
+
+test('matcher positive and negative controls assert exact booleans', () => {
+  for (const [candidate, pattern, options, expected] of matcherControls) {
+    assert.equal(oracleMatchOrigin(candidate, pattern, options), expected, 'oracle mismatch for ' + candidate);
+    assert.equal(matchOrigin(candidate, pattern, options), expected, candidate + ' against ' + pattern);
+  }
+});
+
+test('randomized matcher fuzz agrees with an independent oracle', () => {
   const random = seededRandom(9001);
-  for (let index = 0; index < 200; index += 1) {
-    const host = 'label' + String(index % 20) + '.example.com';
-    const candidate = 'https://' + host;
-    const result = matchOrigin(candidate, 'https://*.example.com');
-    assert.equal(typeof result, 'boolean');
-    assert.equal(result, true);
-    assert.equal(fuzzString(random, 2).length, 2);
+  const ports = [null, null, 80, 443, 3000, 8443];
+  const bases = ['example.com', 'example.net', 'service.example.com'];
+  const malformed = [
+    'https://foo.*.example.com',
+    'https://*example.com',
+    'https://** .example.com',
+    'https://example.com/*',
+    'https://*'
+  ];
+  for (let index = 0; index < 240; index += 1) {
+    const label = randomLabel(random);
+    const secondLabel = randomLabel(random);
+    const base = choose(random, bases);
+    const deep = index % 6 === 5 || random() < 0.25;
+    const host = (deep ? label + '.' + secondLabel : label) + '.' + base;
+    const scheme = random() < 0.8 ? 'https' : 'http';
+    const candidatePort = choose(random, ports);
+    const candidate = originText(scheme, host, candidatePort);
+    let pattern;
+    const mode = index % 6;
+    if (mode === 0) {
+      pattern = originText(scheme, '*.' + base, candidatePort);
+    } else if (mode === 1) {
+      if (random() < 0.5) {
+        const changedPort = candidatePort === 8443 ? 443 : 8443;
+        pattern = originText(scheme, '*.' + base, changedPort);
+      } else {
+        pattern = originText(scheme, '*.other-' + base, candidatePort);
+      }
+    } else if (mode === 2) {
+      pattern = originText(scheme === 'https' ? 'http' : 'https', '*.' + base, candidatePort);
+    } else if (mode === 3) {
+      pattern = choose(random, malformed);
+    } else if (mode === 4) {
+      pattern = originText(scheme, random() < 0.5 ? host : 'evil-' + host, candidatePort);
+    } else {
+      pattern = originText(scheme, '*.' + base, candidatePort) + '.';
+    }
+    const options = index % 4 === 0 ? { multiLevelSubdomain: true } : undefined;
+    const expected = oracleMatchOrigin(candidate, pattern, options);
+    assert.equal(matchOrigin(candidate, pattern, options), expected, candidate + ' against ' + pattern);
   }
 });
 
