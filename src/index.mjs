@@ -1330,6 +1330,7 @@ function installNodeResponseGuard(res, result) {
   const originalSetHeader = res.setHeader;
   const originalRemoveHeader = typeof res.removeHeader === 'function' ? res.removeHeader : null;
   const originalAppendHeader = typeof res.appendHeader === 'function' ? res.appendHeader : null;
+  const originalWriteHead = typeof res.writeHead === 'function' ? res.writeHead : null;
   const originalSetHeaders = typeof res.setHeaders === 'function' ? res.setHeaders : null;
 
   function removeDirect(name) {
@@ -1417,6 +1418,40 @@ function installNodeResponseGuard(res, result) {
     return output;
   }
 
+  // HTTP/2 responses store writeHead() headers without calling setHeader().
+  function guardedWriteHead(...args) {
+    const last = args.length - 1;
+    const headers = args[last];
+    if (last < 1 || headers === null || typeof headers !== 'object') return originalWriteHead.apply(res, args);
+    const isProtected = (name) => {
+      const lower = String(name).toLowerCase();
+      return lower === 'vary' || CORS_RESPONSE_HEADERS.includes(lower);
+    };
+    if (!Array.isArray(headers)) {
+      const rest = Object.assign({}, headers);
+      for (const name of Object.keys(rest)) {
+        if (!isProtected(name)) continue;
+        guardedSetHeader(name, rest[name]);
+        delete rest[name];
+      }
+      args[last] = rest;
+    } else if (Array.isArray(headers[0])) {
+      args[last] = headers.filter(([name, value]) => {
+        if (!isProtected(name)) return true;
+        guardedSetHeader(name, value);
+        return false;
+      });
+    } else {
+      const rest = [];
+      for (let index = 0; index < headers.length; index += 2) {
+        if (isProtected(headers[index])) guardedSetHeader(headers[index], headers[index + 1]);
+        else rest.push(...headers.slice(index, index + 2));
+      }
+      args[last] = rest;
+    }
+    return originalWriteHead.apply(res, args);
+  }
+
   function defineGuardedMethod(name, implementation) {
     Object.defineProperty(res, name, {
       value: implementation,
@@ -1429,6 +1464,7 @@ function installNodeResponseGuard(res, result) {
   defineGuardedMethod('setHeader', guardedSetHeader);
   defineGuardedMethod('removeHeader', guardedRemoveHeader);
   if (originalAppendHeader !== null) defineGuardedMethod('appendHeader', guardedAppendHeader);
+  if (originalWriteHead !== null) defineGuardedMethod('writeHead', guardedWriteHead);
   if (originalSetHeaders !== null) defineGuardedMethod('setHeaders', guardedSetHeaders);
 }
 
@@ -1518,6 +1554,8 @@ export function createFetchCorsHandler(options, handler) {
       if (!(response instanceof Response)) {
         throwError(CODE.INVALID_INPUT, 'the fetch handler must return a Response', response);
       }
+      // new Response() refuses these: a protocol switch (WebSocket) or Response.error().
+      if (response.status < 200 || response.status > 599) return response;
       const headers = responseHeadersWithPolicy(response, result);
       return copyResponseWithHeaders(response, headers);
     };
