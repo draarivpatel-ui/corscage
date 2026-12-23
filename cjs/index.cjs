@@ -1592,7 +1592,7 @@ function lintBoundedIntegerOption(findings, options, key, minimum, maximum) {
   }
 }
 
-function lintOriginEntry(findings, entry, index, credentials) {
+function lintOriginEntry(findings, entry, index, credentials, allowHttpLocalhost) {
   const path = 'allowedOrigins[' + String(index) + ']';
   if (typeof entry !== 'string') {
     addFinding(
@@ -1661,6 +1661,16 @@ function lintOriginEntry(findings, entry, index, credentials) {
       path
     );
   }
+  if (scheme === 'http' && local && parsed.type === 'subdomain' && !allowHttpLocalhost) {
+    addFinding(
+      findings,
+      LINT_CODES.CONFIG_INVALID,
+      'high',
+      'An http localhost subdomain wildcard needs allowHttpLocalhost, so the runtime validator rejects it.',
+      'Set allowHttpLocalhost for local development or list the exact localhost origin.',
+      path
+    );
+  }
   return parsed;
 }
 
@@ -1721,7 +1731,7 @@ function lintCorsPolicy(options) {
   let hasAnyWildcard = false;
   let validEntryCount = 0;
   for (let index = 0; index < entries.length; index += 1) {
-    const parsed = lintOriginEntry(findings, entries[index], index, credentials);
+    const parsed = lintOriginEntry(findings, entries[index], index, credentials, options.allowHttpLocalhost === true);
     if (parsed !== null) {
       validEntryCount += 1;
       if (parsed.type === 'subdomain') hasWildcardSubdomain = true;

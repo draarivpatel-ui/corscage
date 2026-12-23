@@ -318,3 +318,10 @@ test('assertSafeCorsConfig rejects configurations the linter previously missed',
     assert.throws(() => assertSafeCorsConfig(config), /ERR_CORSCAGE_UNSAFE_CONFIG/);
   }
 });
+
+test('lint reports an http localhost wildcard the runtime rejects', () => {
+  const config = { allowedOrigins: ['http://*.app.localhost'] };
+  assert.equal(findingsFor(lintCorsPolicy(config), LINT_CODES.CONFIG_INVALID).length, 1);
+  assert.throws(() => assertSafeCorsConfig(config), /ERR_CORSCAGE_UNSAFE_CONFIG/);
+  assert.deepEqual(lintCorsPolicy({ ...config, allowHttpLocalhost: true }), []);
+});
