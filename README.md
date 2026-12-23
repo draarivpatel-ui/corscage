@@ -14,7 +14,7 @@ with disciplined `Vary` merging.
 
 - Zero runtime dependencies (`fast-check` runs the fuzz tests only)
 - ESM, CommonJS and hand-authored TypeScript definitions
-- 729 deterministic tests verified live with `npm test`
+- 728 deterministic tests verified live with `npm test`
 - Node 18 or newer
 - Exact origins and strictly bounded single-label subdomain wildcards
 - Optional multi-label subdomain matching only as an explicit opt-in
