@@ -497,3 +497,7 @@ for (const [key, value] of invalidCaps) {
     throwsInvalidOptions(() => createCorsPolicy({ [key]: value }));
   });
 }
+
+test('Set-Cookie is a browser-forbidden request header', () => {
+  throwsInvalidOptions(() => createCorsPolicy({ allowedHeaders: ['Set-Cookie'] }));
+});

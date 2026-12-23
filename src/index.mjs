@@ -108,7 +108,8 @@ const BROWSER_FORBIDDEN_REQUEST_HEADERS = new Set([
   'date',
   'dnt',
   'expect',
-  'referer'
+  'referer',
+  'set-cookie'
 ]);
 const FORBIDDEN_EXPOSE_HEADERS = new Set(['set-cookie', 'set-cookie2']);
 const CORS_RESPONSE_HEADERS = Object.freeze([
