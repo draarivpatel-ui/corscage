@@ -155,12 +155,12 @@ test('CI covers Node 18 20 22 and 24 on ubuntu 24.04 and Windows', async () => {
   assert.ok(ci.includes('npm pack --dry-run'));
 });
 
-test('README documents threat model limitations and honest publication status', async () => {
+test('README documents threat model limitations and the install step', async () => {
   const readme = await readFile(path.join(root, 'README.md'), 'utf8');
   assert.match(readme, /Threat model/i);
   assert.match(readme, /Limitations/i);
-  assert.match(readme, /not claimed to be published yet/i);
-  assert.match(readme, /718 deterministic tests/i);
+  assert.match(readme, /npm install corscage/i);
+  assert.match(readme, /728 deterministic tests/i);
   assert.match(readme, /not an\s+authentication system/i);
 });
 

@@ -216,3 +216,10 @@ test('fetch adapter copies streaming response bodies', async () => {
   const response = await handler(actualRequest());
   assert.equal(await response.text(), 'stream-body');
 });
+
+test('fetch adapter passes responses through that cannot be rebuilt', async () => {
+  const failed = Response.error();
+  assert.equal(await createFetchCorsHandler(options())(async () => failed)(actualRequest()), failed);
+  const upgrade = Object.defineProperty(new Response(null), 'status', { value: 101 });
+  assert.equal(await createFetchCorsHandler(options())(async () => upgrade)(actualRequest()), upgrade);
+});

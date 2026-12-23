@@ -309,10 +309,9 @@ function parseIPv6Side(text, state) {
     const part = rawParts[index];
     if (part === '') return null;
     if (part.includes('.')) {
-      if (index !== rawParts.length - 1 || state.ipv4Used) return null;
+      if (index !== rawParts.length - 1 || !state.ipv4Allowed) return null;
       const ipv4 = parseIPv4Parts(part);
       if (ipv4 === null) return null;
-      state.ipv4Used = true;
       output.push((ipv4[0] << 8) + ipv4[1]);
       output.push((ipv4[2] << 8) + ipv4[3]);
     } else {
@@ -328,13 +327,15 @@ function parseIPv6(text) {
   if (!/^[0-9a-fA-F:.]+$/.test(text)) return null;
   const compression = text.split('::');
   if (compression.length > 2) return null;
-  const state = { ipv4Used: false };
+  // A dotted IPv4 tail is only legal at the very end of the address.
+  const state = { ipv4Allowed: compression.length === 1 };
   if (compression.length === 1) {
     const groups = parseIPv6Side(text, state);
     if (groups === null || groups.length !== 8) return null;
     return groups;
   }
   const left = parseIPv6Side(compression[0], state);
+  state.ipv4Allowed = true;
   const right = parseIPv6Side(compression[1], state);
   if (left === null || right === null) return null;
   const present = left.length + right.length;
@@ -393,7 +394,7 @@ function normalizeDomainOrIPv4(host) {
     }
   }
   const finalLabel = labels[labels.length - 1];
-  const browserWouldParseIPv4 = NUMERIC_HOST_RE.test(lower) || ipv4NumberLenient(finalLabel) !== null;
+  const browserWouldParseIPv4 = NUMERIC_HOST_RE.test(lower) || /^\d+$/.test(finalLabel) || ipv4NumberLenient(finalLabel) !== null;
   if (browserWouldParseIPv4) {
     const ipv4 = parseIPv4Parts(lower);
     if (ipv4 === null) return { valid: false, reason: 'the IPv4 literal is malformed or obfuscated' };
@@ -1332,6 +1333,7 @@ function installNodeResponseGuard(res, result) {
   const originalSetHeader = res.setHeader;
   const originalRemoveHeader = typeof res.removeHeader === 'function' ? res.removeHeader : null;
   const originalAppendHeader = typeof res.appendHeader === 'function' ? res.appendHeader : null;
+  const originalWriteHead = typeof res.writeHead === 'function' ? res.writeHead : null;
   const originalSetHeaders = typeof res.setHeaders === 'function' ? res.setHeaders : null;
 
   function removeDirect(name) {
@@ -1419,6 +1421,40 @@ function installNodeResponseGuard(res, result) {
     return output;
   }
 
+  // HTTP/2 responses store writeHead() headers without calling setHeader().
+  function guardedWriteHead(...args) {
+    const last = args.length - 1;
+    const headers = args[last];
+    if (last < 1 || headers === null || typeof headers !== 'object') return originalWriteHead.apply(res, args);
+    const isProtected = (name) => {
+      const lower = String(name).toLowerCase();
+      return lower === 'vary' || CORS_RESPONSE_HEADERS.includes(lower);
+    };
+    if (!Array.isArray(headers)) {
+      const rest = Object.assign({}, headers);
+      for (const name of Object.keys(rest)) {
+        if (!isProtected(name)) continue;
+        guardedSetHeader(name, rest[name]);
+        delete rest[name];
+      }
+      args[last] = rest;
+    } else if (Array.isArray(headers[0])) {
+      args[last] = headers.filter(([name, value]) => {
+        if (!isProtected(name)) return true;
+        guardedSetHeader(name, value);
+        return false;
+      });
+    } else {
+      const rest = [];
+      for (let index = 0; index < headers.length; index += 2) {
+        if (isProtected(headers[index])) guardedSetHeader(headers[index], headers[index + 1]);
+        else rest.push(...headers.slice(index, index + 2));
+      }
+      args[last] = rest;
+    }
+    return originalWriteHead.apply(res, args);
+  }
+
   function defineGuardedMethod(name, implementation) {
     Object.defineProperty(res, name, {
       value: implementation,
@@ -1431,6 +1467,7 @@ function installNodeResponseGuard(res, result) {
   defineGuardedMethod('setHeader', guardedSetHeader);
   defineGuardedMethod('removeHeader', guardedRemoveHeader);
   if (originalAppendHeader !== null) defineGuardedMethod('appendHeader', guardedAppendHeader);
+  if (originalWriteHead !== null) defineGuardedMethod('writeHead', guardedWriteHead);
   if (originalSetHeaders !== null) defineGuardedMethod('setHeaders', guardedSetHeaders);
 }
 
@@ -1520,6 +1557,8 @@ function createFetchCorsHandler(options, handler) {
       if (!(response instanceof Response)) {
         throwError(CODE.INVALID_INPUT, 'the fetch handler must return a Response', response);
       }
+      // new Response() refuses these: a protocol switch (WebSocket) or Response.error().
+      if (response.status < 200 || response.status > 599) return response;
       const headers = responseHeadersWithPolicy(response, result);
       return copyResponseWithHeaders(response, headers);
     };
@@ -1552,7 +1591,7 @@ function lintBoundedIntegerOption(findings, options, key, minimum, maximum) {
   }
 }
 
-function lintOriginEntry(findings, entry, index, credentials) {
+function lintOriginEntry(findings, entry, index, credentials, allowHttpLocalhost) {
   const path = 'allowedOrigins[' + String(index) + ']';
   if (typeof entry !== 'string') {
     addFinding(
@@ -1621,6 +1660,16 @@ function lintOriginEntry(findings, entry, index, credentials) {
       path
     );
   }
+  if (scheme === 'http' && local && parsed.type === 'subdomain' && !allowHttpLocalhost) {
+    addFinding(
+      findings,
+      LINT_CODES.CONFIG_INVALID,
+      'high',
+      'An http localhost subdomain wildcard needs allowHttpLocalhost, so the runtime validator rejects it.',
+      'Set allowHttpLocalhost for local development or list the exact localhost origin.',
+      path
+    );
+  }
   return parsed;
 }
 
@@ -1681,7 +1730,7 @@ function lintCorsPolicy(options) {
   let hasAnyWildcard = false;
   let validEntryCount = 0;
   for (let index = 0; index < entries.length; index += 1) {
-    const parsed = lintOriginEntry(findings, entries[index], index, credentials);
+    const parsed = lintOriginEntry(findings, entries[index], index, credentials, options.allowHttpLocalhost === true);
     if (parsed !== null) {
       validEntryCount += 1;
       if (parsed.type === 'subdomain') hasWildcardSubdomain = true;

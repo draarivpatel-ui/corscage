@@ -12,9 +12,9 @@ canonicalizes origins before matching, validates preflight method and header
 tokens, handles Private Network Access explicitly, and preserves cache safety
 with disciplined `Vary` merging.
 
-- Zero runtime dependencies and zero devDependencies
+- Zero runtime dependencies (`fast-check` runs the fuzz tests only)
 - ESM, CommonJS and hand-authored TypeScript definitions
-- 718 deterministic tests verified live with `npm test`
+- 728 deterministic tests verified live with `npm test`
 - Node 18 or newer
 - Exact origins and strictly bounded single-label subdomain wildcards
 - Optional multi-label subdomain matching only as an explicit opt-in
@@ -22,17 +22,7 @@ with disciplined `Vary` merging.
 - Express, Connect, Node `http`, Web Fetch API and CLI adapters
 - Structured policy lint findings with stable machine-readable codes
 
-## Publication status
-
-This repository is prepared for npm publication as `corscage@1.0.0`, but the
-package is not claimed to be published yet. Until the first npm release is
-announced in the repository, use a local checkout or a reviewed git reference:
-
-```sh
-npm install /path/to/corscage
-```
-
-After publication the intended install command will be:
+## Install
 
 ```sh
 npm install corscage
@@ -126,7 +116,8 @@ The parser rejects, rather than repairs:
 - userinfo such as `user:pass@host`
 - paths, trailing slashes, queries, fragments and backslashes
 - percent-encoded host text and IPv6 zone identifiers
-- empty, oversized, hyphen-invalid or non-ASCII hostname labels
+- empty, oversized, hyphen-invalid or non-ASCII hostname labels, and labels with
+  an underscore
 - obfuscated IPv4 forms such as `127.1`, octal-looking octets and out-of-range octets
 - unbracketed or malformed IPv6 literals
 - empty ports, non-digit ports, leading-zero ports, port 0 and ports above 65535
@@ -352,7 +343,8 @@ export default {
 The adapter handles valid preflights without invoking the application handler,
 returns `403` for rejected preflights by default, copies application responses
 without mutating immutable `Headers`, strips stale CORS headers on rejection,
-and merges `Vary` tokens.
+and merges `Vary` tokens. A protocol switch (status 101) or `Response.error()` is
+returned unchanged.
 
 ## Command line
 
@@ -396,7 +388,7 @@ prototype-pollution keys anywhere in the JSON object graph.
 | `multiLevelSubdomain` | `false` | Permit nested labels below a subdomain wildcard |
 | `allowPrivateNetwork` | `false` | Permit valid authorized preflights to request Private Network Access |
 | `rejectDisallowedPreflight` | `true` | Return 403 for rejected preflights instead of calling downstream |
-| `originPredicate` | `null` | Optional synchronous additional authorization predicate |
+| `originPredicate` | unset | Optional synchronous additional authorization predicate |
 | `maxRequestHeaders` | `32` | Maximum requested preflight header count, hard ceiling 128 |
 | `maxRequestHeadersBytes` | `2048` | Maximum preflight header-list bytes, hard ceiling 16384 |
 | `allowForbiddenHeaders` | `false` | Dangerous explicit override for browser-forbidden request headers |
@@ -424,7 +416,7 @@ for (const finding of lintCorsPolicy(config)) {
 | --- | --- | --- |
 | `CORS_WILDCARD_WITH_CREDENTIALS` | critical | Universal wildcard combined with credentials |
 | `CORS_NULL_ORIGIN_ALLOWED` | medium or critical | Opaque null origin enabled, critically with credentials |
-| `CORS_REFLECT_ALL_ORIGINS` | high or critical | Universal reflection or unaudited dynamic broadening risk |
+| `CORS_REFLECT_ALL_ORIGINS` | medium to critical | Universal reflection or unaudited dynamic broadening risk |
 | `CORS_INSECURE_HTTP_WITH_CREDENTIALS` | critical | Plaintext non-local HTTP combined with credentials |
 | `CORS_INSECURE_HTTP_ORIGIN` | high | Plaintext non-local HTTP origin configured |
 | `CORS_OVERBROAD_SUBDOMAIN_WILDCARD` | high | Wildcard base is a public suffix or too broad |

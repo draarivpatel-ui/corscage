@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import http2 from 'node:http2';
+import { once } from 'node:events';
 import { createNodeCorsMiddleware } from '../src/index.mjs';
 import { mockResponse } from './helpers.mjs';
 
@@ -425,3 +427,32 @@ test('real Node http server keeps allowed exact origin authoritative through wri
     await close(server);
   }
 });
+
+for (const [label, headers] of [
+  ['object', { 'Access-Control-Allow-Origin': '*', Vary: 'accept-encoding', 'x-app': '1' }],
+  ['flat array', ['Access-Control-Allow-Origin', '*', 'Vary', 'accept-encoding', 'x-app', '1']]
+]) {
+  for (const origin of ['https://app.example.com', 'https://other.example']) {
+    test('real HTTP/2 server keeps the policy through writeHead with an ' + label + ' for ' + origin, async () => {
+      const middleware = createNodeCorsMiddleware(options());
+      const server = http2.createServer((req, res) => {
+        middleware(req, res, () => {
+          res.writeHead(200, headers);
+          res.end('application');
+        });
+      });
+      const port = await listen(server);
+      const client = http2.connect('http://127.0.0.1:' + String(port));
+      try {
+        const [received] = await once(client.request({ origin }), 'response');
+        assert.equal(received['access-control-allow-origin'], origin === 'https://app.example.com' ? origin : undefined);
+        assert.match(received.vary, /origin/i);
+        assert.match(received.vary, /accept-encoding/i);
+        assert.equal(received['x-app'], '1');
+      } finally {
+        client.destroy();
+        await close(server);
+      }
+    });
+  }
+}

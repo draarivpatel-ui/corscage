@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseOrigin, normalizeOrigin } from '../src/index.mjs';
+import { APIs } from './helpers.mjs';
 
 const validCases = [
   ['https://example.com', 'https://example.com', 443],
@@ -391,3 +392,14 @@ test('parseOrigin result objects cannot be mutated', () => {
   }, TypeError);
   assert.equal(parsed.host, 'example.com');
 });
+
+for (const [label, value] of [
+  ['IPv4 before the compression', 'https://[1.2.3.4::]'],
+  ['IPv4 before the compression with a tail', 'https://[255.1.1.1::1]'],
+  ['numeric last label with a leading zero', 'https://example.08']
+]) {
+  test('rejects a host that URL parsers refuse: ' + label, () => {
+    assert.throws(() => new URL(value));
+    for (const [name, api] of APIs) assert.equal(api.parseOrigin(value).valid, false, name);
+  });
+}
