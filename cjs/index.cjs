@@ -309,10 +309,9 @@ function parseIPv6Side(text, state) {
     const part = rawParts[index];
     if (part === '') return null;
     if (part.includes('.')) {
-      if (index !== rawParts.length - 1 || state.ipv4Used) return null;
+      if (index !== rawParts.length - 1 || !state.ipv4Allowed) return null;
       const ipv4 = parseIPv4Parts(part);
       if (ipv4 === null) return null;
-      state.ipv4Used = true;
       output.push((ipv4[0] << 8) + ipv4[1]);
       output.push((ipv4[2] << 8) + ipv4[3]);
     } else {
@@ -328,13 +327,15 @@ function parseIPv6(text) {
   if (!/^[0-9a-fA-F:.]+$/.test(text)) return null;
   const compression = text.split('::');
   if (compression.length > 2) return null;
-  const state = { ipv4Used: false };
+  // A dotted IPv4 tail is only legal at the very end of the address.
+  const state = { ipv4Allowed: compression.length === 1 };
   if (compression.length === 1) {
     const groups = parseIPv6Side(text, state);
     if (groups === null || groups.length !== 8) return null;
     return groups;
   }
   const left = parseIPv6Side(compression[0], state);
+  state.ipv4Allowed = true;
   const right = parseIPv6Side(compression[1], state);
   if (left === null || right === null) return null;
   const present = left.length + right.length;
@@ -393,7 +394,7 @@ function normalizeDomainOrIPv4(host) {
     }
   }
   const finalLabel = labels[labels.length - 1];
-  const browserWouldParseIPv4 = NUMERIC_HOST_RE.test(lower) || ipv4NumberLenient(finalLabel) !== null;
+  const browserWouldParseIPv4 = NUMERIC_HOST_RE.test(lower) || /^\d+$/.test(finalLabel) || ipv4NumberLenient(finalLabel) !== null;
   if (browserWouldParseIPv4) {
     const ipv4 = parseIPv4Parts(lower);
     if (ipv4 === null) return { valid: false, reason: 'the IPv4 literal is malformed or obfuscated' };
