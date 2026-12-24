@@ -82,7 +82,7 @@ test('repository files contain no vendor-shaped secret placeholders', async () =
 test('package metadata has the required name version license and dependency shape', async () => {
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
   assert.equal(pkg.name, 'corscage');
-  assert.equal(pkg.version, '1.0.0');
+  assert.equal(pkg.version, '1.0.2');
   assert.equal(pkg.license, 'MIT');
   assert.deepEqual(pkg.dependencies, {});
   assert.deepEqual(pkg.devDependencies, { 'fast-check': '4.10.3' });

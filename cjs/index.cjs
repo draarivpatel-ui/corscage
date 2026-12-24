@@ -1023,6 +1023,8 @@ function authorizeParsedOrigin(config, parsed) {
           hostType: parsed.hostType,
           isLocalhost: parsed.isLocalhost
         }));
+        // A promise is not a decision. Handle its rejection, or Node ends the process.
+        if (typeof decision !== 'boolean') Promise.resolve(decision).catch(() => {});
       } catch {
         decision = false;
       }

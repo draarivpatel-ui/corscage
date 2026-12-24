@@ -1,6 +1,6 @@
 {
   "name": "corscage",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Zero-dependency strict CORS origin validation, preflight policy enforcement, middleware and configuration auditing for Node.js",
   "repository": {
     "type": "git",
