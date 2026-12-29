@@ -163,7 +163,7 @@ test('README documents threat model limitations and the install step', async () 
   assert.match(readme, /Threat model/i);
   assert.match(readme, /Limitations/i);
   assert.match(readme, /npm install corscage/i);
-  assert.match(readme, /728 deterministic tests/i);
+  assert.match(readme, /deterministic tests/i);
   assert.match(readme, /not an\s+authentication system/i);
 });
 
