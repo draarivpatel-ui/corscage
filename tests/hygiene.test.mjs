@@ -82,7 +82,7 @@ test('repository files contain no vendor-shaped secret placeholders', async () =
 test('package metadata has the required name version license and dependency shape', async () => {
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
   assert.equal(pkg.name, 'corscage');
-  assert.equal(pkg.version, '1.0.2');
+  assert.equal(pkg.version, '1.0.3');
   assert.equal(pkg.license, 'MIT');
   assert.deepEqual(pkg.dependencies, {});
   assert.deepEqual(pkg.devDependencies, { 'fast-check': '4.10.3' });
@@ -105,8 +105,11 @@ test('package module exports provide ESM CJS and TypeScript entries', async () =
   assert.equal(pkg.module, './src/index.mjs');
   assert.equal(pkg.types, './types/index.d.ts');
   assert.equal(pkg.exports['.'].types, './types/index.d.ts');
-  assert.equal(pkg.exports['.'].import, './src/index.mjs');
-  assert.equal(pkg.exports['.'].require, './cjs/index.cjs');
+  assert.equal(pkg.exports['.'].import.types, './types/index.d.ts');
+  assert.equal(pkg.exports['.'].import.default, './src/index.mjs');
+  assert.equal(pkg.exports['.'].require.types, './types/index.d.cts');
+  assert.equal(pkg.exports['.'].require.default, './cjs/index.cjs');
+  assert.equal(pkg.exports['.'].default, './src/index.mjs');
 });
 
 test('package bin entry has no leading relative prefix', async () => {
