@@ -32,17 +32,19 @@ function goodConfig() {
   });
 }
 
-function runCli(args) {
-  return spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
+function runCli(args, encoding = 'utf8') {
+  return spawnSync(process.execPath, [cli, ...args], { encoding });
 }
 
-test('CLI help exits zero and documents both commands', () => {
-  const result = runCli(['--help']);
-  assert.equal(result.status, 0);
-  assert.match(result.stdout, /corscage check/);
-  assert.match(result.stdout, /corscage lint/);
-  assert.match(result.stdout, /Exit codes/);
-});
+const help = readFileSync(path.join(root, 'tests', 'fixtures', 'cli-help.txt'));
+for (const args of [['--help'], ['-h'], []]) {
+  test('CLI ' + (args[0] || 'with no arguments') + ' prints the exact help text', () => {
+    const result = runCli(args, null);
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr.length, 0);
+    assert.deepEqual(result.stdout, help);
+  });
+}
 
 test('CLI unknown command exits 2', () => {
   const result = runCli(['wat']);

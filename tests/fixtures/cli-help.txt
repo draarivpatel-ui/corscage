@@ -1,0 +1,10 @@
+corscage - strict CORS policy checks
+
+Usage:
+  corscage check --config <file.json> --origin <origin> [--method <method>] [--request-headers <h1,h2>] [--preflight] [--private-network] [--json]
+  corscage lint --config <file.json> [--json]
+
+Exit codes:
+  0  check allowed, or lint found no findings
+  1  check denied, or lint found one or more findings
+  2  usage, input or configuration error
