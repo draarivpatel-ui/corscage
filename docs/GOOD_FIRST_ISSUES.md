@@ -12,8 +12,10 @@ and dependency-free.
 
 ## 2. CLI help snapshot
 
-Add tests that compare `corscage --help` output against a checked-in snapshot
-covering both commands, every flag and the exit-code table.
+In a source checkout, the CLI tests compare the output of `--help`, `-h` and
+no arguments with `tests/fixtures/cli-help.txt`. When changing the help text,
+review both commands, every flag and the exit-code table. Update the snapshot
+with the exact output, including the final LF, and run `node --test tests/cli.test.mjs`.
 
 ## 3. Connect compatibility example
 
