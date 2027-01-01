@@ -361,6 +361,8 @@ corscage check \
   --json
 ```
 
+`corscage --version` or `corscage -v` prints the package version.
+
 Exit codes:
 
 | Code | Meaning |

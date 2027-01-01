@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { constants } from 'node:fs';
+import { constants, readFileSync } from 'node:fs';
 import { lstat, open } from 'node:fs/promises';
 import process from 'node:process';
 import {
@@ -9,6 +9,7 @@ import {
   lintCorsPolicy
 } from '../src/index.mjs';
 
+const packageVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const MAX_CONFIG_BYTES = 65536;
 const RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -19,6 +20,10 @@ function printUsage(stream) {
     'Usage:',
     '  corscage check --config <file.json> --origin <origin> [--method <method>] [--request-headers <h1,h2>] [--preflight] [--private-network] [--json]',
     '  corscage lint --config <file.json> [--json]',
+    '  corscage --version',
+    '',
+    '  -h, --help       Show this help',
+    '  -v, --version    Print the version',
     '',
     'Exit codes:',
     '  0  check allowed, or lint found no findings',
@@ -246,6 +251,10 @@ async function main() {
     printUsage(process.stdout);
     return;
   }
+  if (args[0] === '--version' || args[0] === '-v') {
+    process.stdout.write('corscage ' + packageVersion + '\n');
+    return;
+  }
   const command = args[0];
   if (command === 'lint') {
     await runLint(args.slice(1));
@@ -255,7 +264,7 @@ async function main() {
     await runCheck(args.slice(1));
     return;
   }
-  cliError('unknown command ' + command, args.includes('--json'));
+  cliError('unknown command: ' + command, args.includes('--json'));
 }
 
 main().catch((error) => {

@@ -132,6 +132,7 @@ test('package published file list is intentional and includes runtime docs types
     'bin',
     'docs',
     'README.md',
+    'CHANGELOG.md',
     'SECURITY.md',
     'CONTRIBUTING.md',
     'LICENSE'
