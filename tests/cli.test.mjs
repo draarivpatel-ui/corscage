@@ -37,12 +37,24 @@ function runCli(args, encoding = 'utf8') {
 }
 
 const help = readFileSync(path.join(root, 'tests', 'fixtures', 'cli-help.txt'));
+const packageVersion = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+
 for (const args of [['--help'], ['-h'], []]) {
   test('CLI ' + (args[0] || 'with no arguments') + ' prints the exact help text', () => {
     const result = runCli(args, null);
     assert.equal(result.status, 0);
     assert.equal(result.stderr.length, 0);
     assert.deepEqual(result.stdout, help);
+  });
+}
+
+
+for (const flag of ['--version', '-v']) {
+  test('CLI ' + flag + ' exits zero and prints the package version', () => {
+    const result = runCli([flag]);
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr, '');
+    assert.equal(result.stdout.trim(), 'corscage ' + packageVersion);
   });
 }
 
