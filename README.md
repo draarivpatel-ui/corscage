@@ -494,7 +494,9 @@ tokens.
 
 ## Limitations
 
-- The public suffix heuristic is a conservative snapshot that can fall behind the full Public Suffix List as new suffixes appear, so prefer exact origins for high-value systems.
+- The public suffix heuristic is a conservative snapshot that can fall behind
+  the full Public Suffix List as new suffixes appear, so prefer exact origins
+  for high-value systems.
 - Node 18 or newer is required.
 - `http` and `https` are the only supported schemes. Browser extension,
   `chrome-extension`, `file`, and nonstandard serialized origins are rejected.
