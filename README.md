@@ -171,7 +171,7 @@ createCorsPolicy({
 ```
 
 Wildcard bases that are public suffixes or too broad are rejected at policy
-creation time. The built-in conservative detector covers single-label suffixes
+creation time. The built-in detector covers single-label suffixes
 such as `com`, common aggregated country-code suffixes such as `co.uk`, and
 common shared hosting suffixes such as `github.io`. No bundled suffix list can
 be complete, so exact origins remain the recommended default.
@@ -494,8 +494,10 @@ tokens.
 
 ## Limitations
 
-- The public suffix heuristic is conservative but not a complete replacement
-  for the full Public Suffix List. Prefer exact origins for high-value systems.
+- The built-in public suffix list is short. Many public suffixes and hosting
+  domains, such as `fly.dev` and `hokkaido.jp`, are still accepted as wildcard
+  bases, so use a wildcard only below a domain you control, or list exact
+  origins.
 - Node 18 or newer is required.
 - `http` and `https` are the only supported schemes. Browser extension,
   `chrome-extension`, `file`, and nonstandard serialized origins are rejected.

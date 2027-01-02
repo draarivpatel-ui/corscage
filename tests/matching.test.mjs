@@ -120,6 +120,28 @@ for (const pattern of broadPatterns) {
   });
 }
 
+test('registrable aggregated country-code wildcard bases are accepted', () => {
+  for (const pattern of ['https://*.example.co.uk', 'https://*.example.com.au']) {
+    assert.equal(matchOrigin('https://app.' + pattern.slice('https://*.'.length), pattern), true);
+    assert.equal(matchOrigin('https://deep.app.' + pattern.slice('https://*.'.length), pattern), false);
+    const policy = createCorsPolicy({ allowedOrigins: [pattern] });
+    assert.equal(policy.isOriginAllowed('https://app.' + pattern.slice('https://*.'.length)), true);
+  }
+  assert.equal(matchOrigin('https://example.co.uk', 'https://*.example.co.uk'), false);
+});
+
+test('aggregated country-code public suffixes stay refused as wildcard bases', () => {
+  for (const pattern of [
+    'https://*.nsw.edu.au', 'https://*.qld.gov.au', 'https://*.example.sch.uk', 'https://*.no-ip.co.uk',
+    'https://*.sakura.ne.jp', 'https://*.retrosnub.co.uk', 'https://*.amazonaws.com.cn',
+    'https://*.s3.cn-north-1.amazonaws.com.cn'
+  ]) {
+    assert.equal(matchOrigin('https://host.' + pattern.slice('https://*.'.length), pattern), false);
+    throwsInvalidOptions(() => createCorsPolicy({ allowedOrigins: [pattern] }));
+  }
+  assert.equal(matchOrigin('https://app.example.co.uk', 'https://*.example.co.uk'), true);
+});
+
 test('matchOrigin rejects unknown options keys', () => {
   throwsInvalidOptions(() => matchOrigin('https://app.example.com', 'https://*.example.com', { unsafe: true }));
 });

@@ -109,6 +109,7 @@ const BROWSER_FORBIDDEN_REQUEST_HEADERS = new Set([
   'accept-encoding',
   'cookie',
   'cookie2',
+  'set-cookie',
   'date',
   'dnt',
   'expect',
@@ -169,10 +170,78 @@ const KNOWN_PUBLIC_SUFFIXES = new Set([
   'co.kr', 'ne.kr', 'or.kr', 'go.kr',
   'com.tw', 'org.tw', 'net.tw',
   'com.tr', 'org.tr', 'net.tr',
+  'sth.ac.at', 'act.edu.au',
+  'catholic.edu.au', 'nsw.edu.au',
+  'nt.edu.au', 'qld.edu.au',
+  'sa.edu.au', 'tas.edu.au',
+  'vic.edu.au', 'wa.edu.au',
+  'qld.gov.au', 'sa.gov.au',
+  'tas.gov.au', 'vic.gov.au',
+  'wa.gov.au', 'ac.gov.br',
+  'al.gov.br', 'am.gov.br',
+  'ap.gov.br', 'ba.gov.br',
+  'ce.gov.br', 'df.gov.br',
+  'es.gov.br', 'go.gov.br',
+  'ma.gov.br', 'mg.gov.br',
+  'ms.gov.br', 'mt.gov.br',
+  'pa.gov.br', 'pb.gov.br',
+  'pe.gov.br', 'pi.gov.br',
+  'pr.gov.br', 'rj.gov.br',
+  'rn.gov.br', 'ro.gov.br',
+  'rr.gov.br', 'rs.gov.br',
+  'sc.gov.br', 'se.gov.br',
+  'sp.gov.br', 'to.gov.br',
+  'ltd.co.im', 'plc.co.im',
+  'ap.gov.pl', 'griw.gov.pl',
+  'ic.gov.pl', 'is.gov.pl',
+  'kmpsp.gov.pl', 'konsulat.gov.pl',
+  'kppsp.gov.pl', 'kwp.gov.pl',
+  'kwpsp.gov.pl', 'mup.gov.pl',
+  'mw.gov.pl', 'oia.gov.pl',
+  'oirm.gov.pl', 'oke.gov.pl',
+  'oow.gov.pl', 'oschr.gov.pl',
+  'oum.gov.pl', 'pa.gov.pl',
+  'pinb.gov.pl', 'piw.gov.pl',
+  'po.gov.pl', 'pr.gov.pl',
+  'psp.gov.pl', 'psse.gov.pl',
+  'pup.gov.pl', 'rzgw.gov.pl',
+  'sa.gov.pl', 'sdn.gov.pl',
+  'sko.gov.pl', 'so.gov.pl',
+  'sr.gov.pl', 'starostwo.gov.pl',
+  'ug.gov.pl', 'ugim.gov.pl',
+  'um.gov.pl', 'umig.gov.pl',
+  'upow.gov.pl', 'uppo.gov.pl',
+  'us.gov.pl', 'uw.gov.pl',
+  'uzs.gov.pl', 'wif.gov.pl',
+  'wiih.gov.pl', 'winb.gov.pl',
+  'wios.gov.pl', 'witd.gov.pl',
+  'wiw.gov.pl', 'wkz.gov.pl',
+  'wsa.gov.pl', 'wskr.gov.pl',
+  'wsse.gov.pl', 'wuoz.gov.pl',
+  'wzmiuw.gov.pl', 'zp.gov.pl',
+  'zpisdn.gov.pl', 'k12.co.us',
+  'k12.ne.us', 'k12.or.us',
+  'cc.co.us', 'lib.co.us',
+  'cc.ne.us', 'lib.ne.us',
+  'cc.or.us', 'lib.or.us',
   'github.io', 'gitlab.io', 'pages.dev', 'vercel.app', 'netlify.app',
   'herokuapp.com', 'azurewebsites.net', 'cloudfront.net', 'workers.dev',
-  'web.app', 'firebaseapp.com', 'appspot.com', 'amazonaws.com'
+  'web.app', 'firebaseapp.com', 'appspot.com', 'amazonaws.com',
+  'user.aseinet.ne.jp', 'api.gov.uk', 'mymailer.com.tw', 'ipdisk.co.kr',
+  'campaign.gov.uk', 'service.gov.uk', 'gehirn.ne.jp', 'mel.cloudlets.com.au',
+  'j.scaleforce.com.cy', 'j.layershift.co.uk', 'glug.org.uk', 'lug.org.uk',
+  'lugs.org.uk', 'barsy.co.uk', 'barsyonline.co.uk', 'cust.retrosnub.co.uk',
+  'nh-serv.co.uk', 'no-ip.co.uk', 'simplesite.com.br', 'ravpage.co.il',
+  'ivory.ne.jp', 'mail-box.ne.jp', 'mints.ne.jp', 'mokuren.ne.jp',
+  'opal.ne.jp', 'sakura.ne.jp', 'sumomo.ne.jp', 'topaz.ne.jp',
+  'myspreadshop.com.au', 'myspreadshop.co.uk', 'mytabit.co.il',
+  'tabitorder.co.il', 'affinitylottery.org.uk', 'raffleentry.org.uk',
+  'weeklylottery.org.uk', 'aseinet.ne.jp', 'cloudlets.com.au',
+  'scaleforce.com.cy', 'layershift.co.uk', 'retrosnub.co.uk'
 ]);
+
+// Everything at or below these is shared hosting: other customers get names at many depths there.
+const SHARED_HOSTING_ROOTS = ['amazonaws.com.cn', 'amazonwebservices.com.cn', 'sagemaker.com.cn'];
 
 function isPlainObject(value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -601,9 +670,11 @@ function isOverbroadWildcardBase(host) {
   if (labels.length < 2) return true;
   const joined = labels.join('.');
   if (KNOWN_PUBLIC_SUFFIXES.has(joined)) return true;
+  if (labels.length === 3 && joined.endsWith('.sch.uk')) return true;
+  if (SHARED_HOSTING_ROOTS.some((root) => joined === root || joined.endsWith('.' + root))) return true;
   const finalLabel = labels[labels.length - 1];
   const previousLabel = labels[labels.length - 2];
-  if (finalLabel.length === 2 && PUBLIC_SUFFIX_AGGREGATORS.has(previousLabel)) return true;
+  if (labels.length === 2 && finalLabel.length === 2 && PUBLIC_SUFFIX_AGGREGATORS.has(previousLabel)) return true;
   if (host === 'localhost') return true;
   return false;
 }
