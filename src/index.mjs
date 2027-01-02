@@ -599,7 +599,7 @@ function isOverbroadWildcardBase(host) {
   if (KNOWN_PUBLIC_SUFFIXES.has(joined)) return true;
   const finalLabel = labels[labels.length - 1];
   const previousLabel = labels[labels.length - 2];
-  if (finalLabel.length === 2 && PUBLIC_SUFFIX_AGGREGATORS.has(previousLabel)) return true;
+  if (labels.length === 2 && finalLabel.length === 2 && PUBLIC_SUFFIX_AGGREGATORS.has(previousLabel)) return true;
   if (host === 'localhost') return true;
   return false;
 }

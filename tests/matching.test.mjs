@@ -120,6 +120,16 @@ for (const pattern of broadPatterns) {
   });
 }
 
+test('registrable aggregated country-code wildcard bases are accepted', () => {
+  for (const pattern of ['https://*.example.co.uk', 'https://*.example.com.au']) {
+    assert.equal(matchOrigin('https://app.' + pattern.slice('https://*.'.length), pattern), true);
+    assert.equal(matchOrigin('https://deep.app.' + pattern.slice('https://*.'.length), pattern), false);
+    const policy = createCorsPolicy({ allowedOrigins: [pattern] });
+    assert.equal(policy.isOriginAllowed('https://app.' + pattern.slice('https://*.'.length)), true);
+  }
+  assert.equal(matchOrigin('https://example.co.uk', 'https://*.example.co.uk'), false);
+});
+
 test('matchOrigin rejects unknown options keys', () => {
   throwsInvalidOptions(() => matchOrigin('https://app.example.com', 'https://*.example.com', { unsafe: true }));
 });
