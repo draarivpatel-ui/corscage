@@ -130,6 +130,14 @@ test('registrable aggregated country-code wildcard bases are accepted', () => {
   assert.equal(matchOrigin('https://example.co.uk', 'https://*.example.co.uk'), false);
 });
 
+test('aggregated country-code public suffixes stay refused as wildcard bases', () => {
+  for (const pattern of ['https://*.nsw.edu.au', 'https://*.qld.gov.au', 'https://*.example.sch.uk']) {
+    assert.equal(matchOrigin('https://host.' + pattern.slice('https://*.'.length), pattern), false);
+    throwsInvalidOptions(() => createCorsPolicy({ allowedOrigins: [pattern] }));
+  }
+  assert.equal(matchOrigin('https://app.example.co.uk', 'https://*.example.co.uk'), true);
+});
+
 test('matchOrigin rejects unknown options keys', () => {
   throwsInvalidOptions(() => matchOrigin('https://app.example.com', 'https://*.example.com', { unsafe: true }));
 });
