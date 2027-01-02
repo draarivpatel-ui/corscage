@@ -109,6 +109,7 @@ const BROWSER_FORBIDDEN_REQUEST_HEADERS = new Set([
   'accept-encoding',
   'cookie',
   'cookie2',
+  'set-cookie',
   'date',
   'dnt',
   'expect',

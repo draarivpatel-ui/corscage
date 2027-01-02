@@ -335,7 +335,7 @@ for (const header of hardForbiddenHeaders) {
   });
 }
 
-const browserForbiddenHeaders = ['cookie', 'cookie2', 'accept-charset', 'accept-encoding', 'date', 'dnt', 'expect', 'referer', 'sec-fetch-site', 'proxy-authorization'];
+const browserForbiddenHeaders = ['cookie', 'cookie2', 'set-cookie', 'accept-charset', 'accept-encoding', 'date', 'dnt', 'expect', 'referer', 'sec-fetch-site', 'proxy-authorization'];
 for (const header of browserForbiddenHeaders) {
   test('browser forbidden request header requires explicit override ' + header, () => {
     throwsInvalidOptions(() => createCorsPolicy({ allowedHeaders: [header] }));
