@@ -226,8 +226,22 @@ const KNOWN_PUBLIC_SUFFIXES = new Set([
   'cc.or.us', 'lib.or.us',
   'github.io', 'gitlab.io', 'pages.dev', 'vercel.app', 'netlify.app',
   'herokuapp.com', 'azurewebsites.net', 'cloudfront.net', 'workers.dev',
-  'web.app', 'firebaseapp.com', 'appspot.com', 'amazonaws.com'
+  'web.app', 'firebaseapp.com', 'appspot.com', 'amazonaws.com',
+  'user.aseinet.ne.jp', 'api.gov.uk', 'mymailer.com.tw', 'ipdisk.co.kr',
+  'campaign.gov.uk', 'service.gov.uk', 'gehirn.ne.jp', 'mel.cloudlets.com.au',
+  'j.scaleforce.com.cy', 'j.layershift.co.uk', 'glug.org.uk', 'lug.org.uk',
+  'lugs.org.uk', 'barsy.co.uk', 'barsyonline.co.uk', 'cust.retrosnub.co.uk',
+  'nh-serv.co.uk', 'no-ip.co.uk', 'simplesite.com.br', 'ravpage.co.il',
+  'ivory.ne.jp', 'mail-box.ne.jp', 'mints.ne.jp', 'mokuren.ne.jp',
+  'opal.ne.jp', 'sakura.ne.jp', 'sumomo.ne.jp', 'topaz.ne.jp',
+  'myspreadshop.com.au', 'myspreadshop.co.uk', 'mytabit.co.il',
+  'tabitorder.co.il', 'affinitylottery.org.uk', 'raffleentry.org.uk',
+  'weeklylottery.org.uk', 'aseinet.ne.jp', 'cloudlets.com.au',
+  'scaleforce.com.cy', 'layershift.co.uk', 'retrosnub.co.uk'
 ]);
+
+// Everything at or below these is shared hosting: other customers get names at many depths there.
+const SHARED_HOSTING_ROOTS = ['amazonaws.com.cn', 'amazonwebservices.com.cn', 'sagemaker.com.cn'];
 
 function isPlainObject(value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -657,6 +671,7 @@ function isOverbroadWildcardBase(host) {
   const joined = labels.join('.');
   if (KNOWN_PUBLIC_SUFFIXES.has(joined)) return true;
   if (labels.length === 3 && joined.endsWith('.sch.uk')) return true;
+  if (SHARED_HOSTING_ROOTS.some((root) => joined === root || joined.endsWith('.' + root))) return true;
   const finalLabel = labels[labels.length - 1];
   const previousLabel = labels[labels.length - 2];
   if (labels.length === 2 && finalLabel.length === 2 && PUBLIC_SUFFIX_AGGREGATORS.has(previousLabel)) return true;

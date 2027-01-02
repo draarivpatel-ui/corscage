@@ -131,7 +131,11 @@ test('registrable aggregated country-code wildcard bases are accepted', () => {
 });
 
 test('aggregated country-code public suffixes stay refused as wildcard bases', () => {
-  for (const pattern of ['https://*.nsw.edu.au', 'https://*.qld.gov.au', 'https://*.example.sch.uk']) {
+  for (const pattern of [
+    'https://*.nsw.edu.au', 'https://*.qld.gov.au', 'https://*.example.sch.uk', 'https://*.no-ip.co.uk',
+    'https://*.sakura.ne.jp', 'https://*.retrosnub.co.uk', 'https://*.amazonaws.com.cn',
+    'https://*.s3.cn-north-1.amazonaws.com.cn'
+  ]) {
     assert.equal(matchOrigin('https://host.' + pattern.slice('https://*.'.length), pattern), false);
     throwsInvalidOptions(() => createCorsPolicy({ allowedOrigins: [pattern] }));
   }
